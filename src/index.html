@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda Turnos | Portal de Horas Médicas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="encabezado">
+    <div class="contenedor">
+      <h1>Agenda Turnos</h1>
+      <p class="subtitulo">Red de Centros de Atención Ambulatoria · Información y solicitud de horas médicas</p>
+      <div class="barra-estado">
+        <span class="badge-estado">Estado del servicio: Operativo</span>
+        <a class="enlace-verificacion" href="verificacion.html">Verificación del servicio</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <section class="tarjeta">
+      <h2>Especialidades disponibles</h2>
+      <div class="grilla-especialidades">
+        <article class="especialidad">
+          <h3>Medicina General</h3>
+          <p>Atención ambulatoria preventiva, control de salud y derivaciones.</p>
+        </article>
+        <article class="especialidad">
+          <h3>Pediatría</h3>
+          <p>Controles infantiles, vacunación orientativa y evaluación general.</p>
+        </article>
+        <article class="especialidad">
+          <h3>Cardiología</h3>
+          <p>Evaluación cardiovascular ambulatoria y seguimiento clínico.</p>
+        </article>
+        <article class="especialidad">
+          <h3>Odontología</h3>
+          <p>Diagnóstico preventivo, limpiezas y atención dental básica.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Horarios disponibles simulados</h2>
+      <p class="nota">Información referencial correspondiente a la semana en curso (datos simulados).</p>
+      <div class="tabla-contenedor">
+        <table>
+          <thead>
+            <tr>
+              <th>Especialidad</th>
+              <th>Día</th>
+              <th>Bloque horario</th>
+              <th>Centro ambulatorio</th>
+              <th>Cupos</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Medicina General</td>
+              <td>Lunes</td>
+              <td>08:30 - 12:30</td>
+              <td>Centro Norte</td>
+              <td>6 cupos</td>
+            </tr>
+            <tr>
+              <td>Pediatría</td>
+              <td>Martes</td>
+              <td>09:00 - 13:00</td>
+              <td>Centro Central</td>
+              <td>4 cupos</td>
+            </tr>
+            <tr>
+              <td>Cardiología</td>
+              <td>Miércoles</td>
+              <td>14:00 - 18:00</td>
+              <td>Centro Sur</td>
+              <td>3 cupos</td>
+            </tr>
+            <tr>
+              <td>Odontología</td>
+              <td>Jueves</td>
+              <td>10:00 - 17:00</td>
+              <td>Centro Central</td>
+              <td>5 cupos</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Solicitud de hora médica</h2>
+      <p class="aviso-demo">
+        Aviso: este formulario es únicamente ilustrativo y no procesa ni almacena datos personales (no existe API ni base de datos conectada).
+      </p>
+      <form class="formulario" onsubmit="return false;">
+        <div class="campo">
+          <label for="nombre">Nombre referencial del paciente</label>
+          <input type="text" id="nombre" name="nombre" placeholder="Ej.: Paciente de prueba" disabled>
+        </div>
+        <div class="campo">
+          <label for="especialidad">Especialidad</label>
+          <select id="especialidad" name="especialidad" disabled>
+            <option>Medicina General</option>
+            <option>Pediatría</option>
+            <option>Cardiología</option>
+            <option>Odontología</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="fecha">Fecha preferente</label>
+          <input type="date" id="fecha" name="fecha" disabled>
+        </div>
+        <div class="campo">
+          <label for="bloque">Bloque horario</label>
+          <select id="bloque" name="bloque" disabled>
+            <option>Mañana (08:30 - 13:00)</option>
+            <option>Tarde (14:00 - 18:00)</option>
+          </select>
+        </div>
+        <button type="button" class="boton-deshabilitado" disabled>Solicitar hora (solo demostración)</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p>Agenda Turnos · Versión 1.0.0 · Despliegue simulado en entorno local con Nginx y Docker.</p>
+    </div>
+  </footer>
+</body>
+</html>

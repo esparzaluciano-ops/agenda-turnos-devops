@@ -1,0 +1,15 @@
+    # Archivos de entorno y credenciales locales
+.env
+*.env
+*.pem
+*.key
+
+# Artefactos temporales generados localmente
+*.tar
+*.zip
+*.log
+
+# Configuración local de editor y sistema operativo
+.vscode/
+.DS_Store
+Thumbs.db
