@@ -1,0 +1,166 @@
+# Nombre visible del workflow en la pestaña Actions de GitHub
+name: CI/CD Agenda Turnos
+
+# Disparadores: push en main despliega; pull_request solo valida; workflow_dispatch permite prueba manual
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+# Principio de mínimos privilegios: el token solo lee el repositorio
+permissions:
+  contents: read
+
+# Evita ejecuciones superpuestas sobre la misma rama
+concurrency:
+  group: agenda-turnos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # JOB 1: BUILD — Valida docker-compose.yml, construye la imagen y la guarda como artefacto
+  build:
+    name: Build (Validación y Construcción)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio (checkout)
+        uses: actions/checkout@v4
+
+      - name: Validar sintaxis de docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Construir imagen Docker
+        run: docker build --tag agenda-turnos:${{ github.sha }} .
+
+      - name: Guardar imagen como artefacto
+        run: docker save -o agenda-turnos.tar agenda-turnos:${{ github.sha }}
+
+      - name: Publicar artefacto de imagen
+        uses: actions/upload-artifact@v4
+        with:
+          name: imagen-agenda-turnos
+          path: agenda-turnos.tar
+          retention-days: 3
+
+  # JOB 2: TEST — Comprueba archivos, secciones mínimas y respuestas HTTP 200/404
+  test:
+    name: Test (Pruebas de Contenido y Ruta de Verificación)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio (checkout)
+        uses: actions/checkout@v4
+
+      - name: Verificar estructura y contenido mínimo
+        run: |
+          test -f src/index.html
+          test -f src/styles.css
+          test -f src/verificacion.html
+          grep -q "Agenda Turnos" src/index.html
+          grep -qi "Especialidades" src/index.html
+          grep -qi "Horarios" src/index.html
+          grep -qi "<form" src/index.html
+          grep -qi "Estado del servicio" src/index.html
+          grep -q "styles.css" src/index.html
+          grep -q "verificacion.html" src/index.html
+          grep -qi "Estado: OK" src/verificacion.html
+          echo "Validación estática completada correctamente."
+
+      - name: Descargar artefacto de imagen
+        uses: actions/download-artifact@v4
+        with:
+          name: imagen-agenda-turnos
+
+      - name: Cargar imagen Docker en el runner
+        run: docker load -i agenda-turnos.tar
+
+      - name: Ejecutar pruebas de humo HTTP sobre el contenedor
+        run: |
+          docker run -d --name test-agenda -p 8080:80 agenda-turnos:${{ github.sha }}
+          sleep 2
+
+          CODIGO_INICIO=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/)
+          CODIGO_CSS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/styles.css)
+          CODIGO_VERIF=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/verificacion.html)
+          CODIGO_404=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ruta-inexistente)
+
+          echo "HTTP / -> $CODIGO_INICIO"
+          echo "HTTP /styles.css -> $CODIGO_CSS"
+          echo "HTTP /verificacion.html -> $CODIGO_VERIF"
+          echo "HTTP /ruta-inexistente -> $CODIGO_404"
+
+          test "$CODIGO_INICIO" -eq 200
+          test "$CODIGO_CSS" -eq 200
+          test "$CODIGO_VERIF" -eq 200
+          test "$CODIGO_404" -eq 404
+          curl -sf http://localhost:8080/verificacion.html | grep -q "OK"
+          echo "Todas las pruebas HTTP finalizaron con éxito."
+
+      - name: Detener y eliminar contenedor temporal de pruebas
+        if: always()
+        run: docker rm -f test-agenda || true
+
+  # JOB 3: DEPLOY — Solo corre en push a main (se omite en pull requests)
+  deploy:
+    name: Deploy (Entorno Simulado de Desarrollo)
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: development
+    steps:
+      - name: Descargar repositorio (checkout)
+        uses: actions/checkout@v4
+
+      - name: Descargar artefacto de imagen
+        uses: actions/download-artifact@v4
+        with:
+          name: imagen-agenda-turnos
+
+      - name: Cargar y etiquetar imagen para Compose
+        run: |
+          docker load -i agenda-turnos.tar
+          docker tag agenda-turnos:${{ github.sha }} agenda-turnos:1.0.0
+
+      - name: Desplegar servicio con Docker Compose
+        run: docker compose up -d --no-build
+
+      - name: Esperar estado healthy del contenedor
+        run: |
+          for intento in $(seq 1 15); do
+            estado=$(docker inspect --format='{{.State.Health.Status}}' agenda-turnos-web 2>/dev/null || echo "iniciando")
+            echo "Intento $intento - Estado de salud: $estado"
+            if [ "$estado" = "healthy" ]; then
+              echo "El contenedor alcanzó estado healthy."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "ERROR: El contenedor no alcanzó estado healthy en el tiempo esperado."
+          docker compose ps
+          docker logs agenda-turnos-web
+          exit 1
+
+      - name: Verificar servicio y guardar evidencias
+        run: |
+          mkdir -p evidencias
+          docker compose ps | tee evidencias/compose-ps.txt
+          echo "--- Respuesta de http://localhost:8080/verificacion.html ---"
+          curl --fail --silent --show-error -w "\nHTTP_CODE:%{http_code} TIME:%{time_total}s\n" \
+            http://localhost:8080/verificacion.html | tee evidencias/verificacion-respuesta.txt
+          docker logs --timestamps agenda-turnos-web > evidencias/logs.txt 2>&1
+          docker stats --no-stream agenda-turnos-web | tee evidencias/stats.txt
+
+      - name: Publicar artefacto de evidencias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-agenda-turnos-${{ github.run_number }}
+          path: evidencias/
+          retention-days: 14
+
+      - name: Finalizar limpiamente los contenedores
+        if: always()
+        run: |
+          docker compose down
+          docker ps -a
